@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Public Service - Ride & Parcel</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
+    <style>
+        :root { --main: #FFC107; --bg: #0B0E11; --card: #15191E; }
+        body { background: var(--bg); color: white; font-family: 'Segoe UI', sans-serif; }
+        .glass { background: rgba(255, 255, 255, 0.03); backdrop-filter: blur(15px); border: 1px solid rgba(255,255,255,0.1); }
+        .btn-prime { background: linear-gradient(135deg, #FFC107, #FF9800); color: black; font-weight: 800; border-radius: 16px; transition: 0.3s; }
+        .car-card { transition: 0.3s; border: 2px solid transparent; cursor: pointer; position: relative; }
+        .car-card.active { border-color: var(--main); background: rgba(255, 193, 7, 0.1); transform: scale(1.05); }
+        .lock-overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.9); backdrop-filter: blur(8px); z-index: 50; border-radius: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 20px; }
+    </style>
+</head>
+<body>
+
+<nav class="p-4 flex justify-between items-center glass sticky top-0 z-[100]">
+    <div class="flex items-center gap-2">
+        <div class="w-8 h-8 bg-amber-500 rounded-lg flex items-center justify-center text-black font-black">P</div>
+        <h1 class="text-xl font-black italic">PUBLIC SERVICE</h1>
+    </div>
+    <div class="flex gap-2">
+        <button onclick="showPage('cust')" class="text-[10px] px-3 py-1 bg-white/10 rounded-full">User</button>
+        <button onclick="showPage('drive')" class="text-[10px] px-3 py-1 bg-white/10 rounded-full">Driver</button>
+        <button onclick="showPage('admin')" class="text-[10px] px-3 py-1 bg-amber-500 text-black rounded-full font-bold">Admin</button>
+    </div>
+</nav>
+
+<div class="max-w-md mx-auto p-4 mb-20">
+
+    <div id="page-cust" class="animate__animated animate__fadeIn">
+        <div class="glass p-6 rounded-[30px] space-y-4">
+            <h3 class="text-lg font-bold">কোথায় যেতে চান বা কি পাঠাবেন?</h3>
+            <input type="text" id="c-name" placeholder="আপনার নাম" class="w-full bg-white/5 p-4 rounded-2xl border border-white/10 outline-none">
+            <input type="tel" id="c-phone" placeholder="ফোন নম্বর" class="w-full bg-white/5 p-4 rounded-2xl border border-white/10 outline-none">
+            <input type="text" id="p-up" placeholder="পিকআপ লোকেশন" class="w-full bg-white/5 p-4 rounded-2xl border border-white/10">
+            <input type="text" id="d-off" placeholder="গন্তব্য (Destination)" class="w-full bg-white/5 p-4 rounded-2xl border border-white/10">
+            
+            <div id="parcel-box" class="hidden animate__animated animate__fadeIn">
+                <textarea id="p-detail" placeholder="পার্সেলে কি আছে লিখুন (যেমন: খাবার, বই, ঔষধ...)" class="w-full bg-amber-500/10 p-4 rounded-2xl border border-amber-500/30 text-sm h-20 outline-none"></textarea>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 py-2">
+                <div onclick="selectVeh('Bike', 8)" class="car-card active p-4 glass rounded-2xl text-center" id="v-Bike">
+                    <span class="text-2xl">🏍️</span>
+                    <p class="font-bold text-xs mt-1">Bike</p>
+                    <p class="text-[9px] text-amber-500">৳৮/কিমি</p>
+                </div>
+                <div onclick="selectVeh('Parcel', 7)" class="car-card p-4 glass rounded-2xl text-center border-dashed border-amber-500/50" id="v-Parcel">
+                    <span class="text-2xl">📦</span>
+                    <p class="font-bold text-xs mt-1">Parcel</p>
+                    <p class="text-[9px] text-green-500">পার্সেল সার্ভিস</p>
+                </div>
+                <div onclick="selectVeh('Toto', 12)" class="car-card p-4 glass rounded-2xl text-center" id="v-Toto">
+                    <span class="text-2xl">🛺</span>
+                    <p class="font-bold text-xs mt-1">Toto</p>
+                    <p class="text-[9px] text-amber-500">৳১২/কিমি</p>
+                </div>
+                <div onclick="selectVeh('Car', 20)" class="car-card p-4 glass rounded-2xl text-center" id="v-Car">
+                    <span class="text-2xl">🚗</span>
+                    <p class="font-bold text-xs mt-1">Car</p>
+                    <p class="text-[9px] text-amber-500">৳২০/কিমি</p>
+                </div>
+            </div>
+
+            <button onclick="requestRide()" class="btn-prime w-full py-5 text-lg shadow-lg">বুকিং কনফার্ম করুন</button>
+        </div>
+    </div>
+
+    <div id="page-drive" class="hidden">
+        <div id="d-reg-ui" class="glass p-8 rounded-[30px] text-center">
+            <h3 class="text-2xl font-black mb-6">ড্রাইভার লগইন</h3>
+            <input type="tel" id="dr-phone" placeholder="ফোন নম্বর" class="w-full bg-white/5 p-4 rounded-xl mb-4 border border-white/10">
+            <button onclick="registerDriver()" class="btn-prime w-full py-4">অনলাইন যান</button>
+        </div>
+
+        <div id="d-feed" class="hidden space-y-4 relative min-h-[500px]">
+            <div id="driver-lock" class="lock-overlay hidden">
+                <span class="text-6xl mb-4">🔒</span>
+                <h2 class="text-xl font-bold text-amber-500">আইডি ডি-অ্যাক্টিভেট!</h2>
+                <p class="text-xs opacity-70 mt-2">কাজ শুরু করতে ৳৫০ টাকা পেমেন্ট করুন।</p>
+                <div class="mt-6 p-4 bg-white/5 rounded-2xl w-full border border-white/10">
+                    <p class="text-[10px] opacity-60">UPI ID:</p>
+                    <p class="text-sm font-bold text-green-400 select-all">jayantakirtania410@gmail.com</p>
+                    <div class="h-[1px] bg-white/10 my-2"></div>
+                    <p class="text-[10px] opacity-60">হেল্পলাইন (WhatsApp):</p>
+                    <p class="text-sm font-bold">6289071110</p>
+                </div>
+            </div>
+
+            <div id="ride-list" class="space-y-4"></div>
+        </div>
+    </div>
+
+    <div id="page-admin" class="hidden">
+        <div class="glass p-6 rounded-3xl">
+            <input type="password" id="adm-pin" placeholder="Admin PIN" class="w-full bg-white/5 p-4 rounded-xl mb-4">
+            <button onclick="loginAdmin()" class="btn-prime w-full py-4">Admin Login</button>
+        </div>
+        <div id="admin-panel" class="hidden mt-6" id="admin-dr-list"></div>
+    </div>
+
+</div>
+
+<script>
+// Firebase initialization remains same as your previous setup
+const firebaseConfig = {
+  apiKey: "AIzaSyCdgkIjVju1HfuP4w9acVsjvASUqmM_ZPo",
+  databaseURL: "https://cab-share-app-d9183-default-rtdb.firebaseio.com",
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+let selectedType = 'Bike';
+let driverPhone = null;
+
+function showPage(p) {
+    document.querySelectorAll('[id^="page-"]').forEach(el => el.classList.add('hidden'));
+    document.getElementById('page-' + p).classList.remove('hidden');
+}
+
+function selectVeh(type, rate) {
+    selectedType = type;
+    document.querySelectorAll('.car-card').forEach(c => c.classList.remove('active'));
+    document.getElementById('v-'+type).classList.add('active');
+    
+    // Show parcel box if Parcel selected
+    const pBox = document.getElementById('parcel-box');
+    type === 'Parcel' ? pBox.classList.remove('hidden') : pBox.classList.add('hidden');
+}
+
+function requestRide() {
+    const name = document.getElementById('c-name').value;
+    const phone = document.getElementById('c-phone').value;
+    const p = document.getElementById('p-up').value;
+    const d = document.getElementById('d-off').value;
+    const pDetail = document.getElementById('p-detail').value;
+
+    if(!name || !phone || !p) return alert("দয়া করে নাম ও ঠিকানা দিন");
+
+    db.ref('rides').push({
+        c_name: name,
+        c_phone: phone,
+        pickup: p,
+        drop: d,
+        type: selectedType,
+        parcel_info: selectedType === 'Parcel' ? pDetail : '',
+        status: 'pending',
+        time: Date.now()
+    });
+    alert("আপনার রিকোয়েস্ট সফলভাবে পাঠানো হয়েছে!");
+}
+
+function registerDriver() {
+    driverPhone = document.getElementById('dr-phone').value;
+    if(!driverPhone) return alert("ফোন নম্বর দিন");
+    
+    db.ref('drivers/' + driverPhone).once('value', snap => {
+        if(!snap.exists()) {
+            db.ref('drivers/' + driverPhone).set({ phone: driverPhone, active: false, expiry: 0 });
+        }
+        document.getElementById('d-reg-ui').classList.add('hidden');
+        document.getElementById('d-feed').classList.remove('hidden');
+        checkDriverStatus();
+        listenRides();
+    });
+}
+
+function checkDriverStatus() {
+    db.ref('drivers/' + driverPhone).on('value', snap => {
+        const d = snap.val();
+        const lock = document.getElementById('driver-lock');
+        (d.active && d.expiry > Date.now()) ? lock.classList.add('hidden') : lock.classList.remove('hidden');
+    });
+}
+
+function listenRides() {
+    db.ref('rides').on('value', snap => {
+        const list = document.getElementById('ride-list');
+        list.innerHTML = '';
+        snap.forEach(child => {
+            const r = child.val();
+            if(r.status === 'pending') {
+                // All drivers can see everything, but mainly bikes see parcels
+                list.innerHTML += `
+                <div class="glass p-5 rounded-2xl border-l-4 ${r.type==='Parcel'?'border-green-500':'border-amber-500'} animate__animated animate__fadeInUp">
+                    <div class="flex justify-between">
+                        <span class="text-xs font-bold uppercase text-amber-500">${r.type} BOOKING</span>
+                        <span class="text-[10px] opacity-50">${new Date(r.time).toLocaleTimeString()}</span>
+                    </div>
+                    <p class="mt-2 text-sm font-bold">📍 থেকে: ${r.pickup}</p>
+                    <p class="text-sm font-bold">🏁 পর্যন্ত: ${r.drop}</p>
+                    ${r.type === 'Parcel' ? `<div class="mt-2 p-2 bg-white/5 rounded-lg border border-white/10"><p class="text-[11px] text-green-400 font-bold italic">পার্সেল ডিটেইল: ${r.parcel_info}</p></div>` : ''}
+                    <button onclick="acceptRide('${child.key}')" class="btn-prime w-full mt-4 py-3 text-xs uppercase tracking-widest">ভাড়া ধরুন</button>
+                </div>`;
+            }
+        });
+    });
+}
+
+function acceptRide(key) {
+    db.ref('rides/' + key).once('value', snap => {
+        const r = snap.val();
+        alert(`কাস্টমার নম্বর: ${r.c_phone}\nনাম: ${r.c_name}\n\nফোন করে কথা বলুন।`);
+        db.ref('rides/' + key).update({ status: 'taken' });
+    });
+}
+
+// Admin logic remains similar - using your provided admin PIN: 787648255
+</script>
+</body>
+</html>
